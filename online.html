@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SUGARUN in Jakarta — Check-In & Manajemen Peserta</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            butter: { 50: '#FFFDF2', 100: '#FFF9D6', 200: '#FFF3B0', 300: '#FCE38A', 400: '#F6D258', 500: '#EAB82A' },
+            lilac: { 50: '#F8F6FC', 100: '#EDE7F8', 200: '#DCD0F0', 300: '#C4B0E4', 400: '#A685D1', 500: '#8A6BBE', 600: '#6F4FA6', 700: '#573B87' }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-lilac-50 text-slate-800 min-h-screen font-sans pb-16">
+  <!-- Header -->
+  <header class="bg-white border-b border-lilac-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="bg-butter-200 text-slate-900 text-[11px] font-bold px-2.5 py-0.5 rounded-full">@SUGAIndoFanbase x @marettahoetama</span>
+          <span id="syncBadge" class="bg-emerald-100 text-emerald-700 text-[11px] font-semibold px-2.5 py-0.5 rounded-full">Online • Synced</span>
+        </div>
+        <h1 class="text-lg font-extrabold text-lilac-700 mt-1">SUGARUN in Jakarta — Check-In</h1>
+      </div>
+      <button onclick="loadFromSheet()" class="bg-lilac-600 hover:bg-lilac-700 text-white text-xs font-semibold px-3 py-2 rounded-xl shadow-sm transition active:scale-95">
+        ↻ Sync Data
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 pt-4 space-y-4">
+    <!-- Stats -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div class="bg-white rounded-2xl p-4 border border-lilac-100 shadow-sm">
+        <p class="text-xs text-slate-500 font-medium">Total Peserta</p>
+        <p id="statTotal" class="text-2xl font-black text-slate-800 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-lilac-100 shadow-sm">
+        <p class="text-xs text-slate-500 font-medium">Gate Arirang</p>
+        <p id="statGate" class="text-2xl font-black text-sky-600 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-lilac-100 shadow-sm">
+        <p class="text-xs text-slate-500 font-medium">Meja Registrasi</p>
+        <p id="statReg" class="text-2xl font-black text-emerald-600 mt-1">0</p>
+      </div>
+      <div class="bg-lilac-600 text-white rounded-2xl p-4 shadow-sm">
+        <p class="text-xs text-lilac-100 font-medium">MPC DDAY Terklaim</p>
+        <p id="statMpc" class="text-2xl font-black mt-1">0 / 36</p>
+      </div>
+    </div>
+
+    <!-- Scanner Card -->
+    <div class="bg-white rounded-2xl p-4 border border-lilac-100 shadow-sm">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-bold text-slate-800 text-sm">Scan QR Pass Peserta</h2>
+        <button id="toggleScanBtn" onclick="toggleScanner()" class="bg-butter-300 hover:bg-butter-400 text-slate-900 text-xs font-bold px-3.5 py-1.5 rounded-xl transition">
+          Buka Kamera
+        </button>
+      </div>
+      <div id="reader" class="w-full max-w-sm mx-auto rounded-xl overflow-hidden hidden"></div>
+      <div class="mt-3 flex gap-2">
+        <input id="manualSearch" type="text" placeholder="Cari CODE, Username, atau Email..." class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-lilac-400" oninput="renderList()" />
+      </div>
+    </div>
+
+    <!-- Active Result Modal/Card -->
+    <div id="activeCard" class="hidden bg-white rounded-2xl p-5 border-2 border-lilac-400 shadow-md space-y-3">
+      <div class="flex items-start justify-between">
+        <div>
+          <span id="acCode" class="text-xs font-bold bg-butter-200 px-2.5 py-0.5 rounded-full text-slate-800"></span>
+          <h3 id="acName" class="text-lg font-extrabold text-slate-900 mt-1"></h3>
+          <p id="acMeta" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button onclick="document.getElementById('activeCard').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">×</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
+        <button id="btnGate" onclick="updateStatus('GATE_STATUS')" class="py-2.5 px-3 rounded-xl text-xs font-bold border transition"></button>
+        <button id="btnReg" onclick="updateStatus('REG_STATUS')" class="py-2.5 px-3 rounded-xl text-xs font-bold border transition"></button>
+        <button id="btnMpc" onclick="updateStatus('MPC_CLAIMED')" class="py-2.5 px-3 rounded-xl text-xs font-bold border transition"></button>
+      </div>
+    </div>
+
+    <!-- List Peserta -->
+    <div class="bg-white rounded-2xl border border-lilac-100 shadow-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="font-bold text-slate-800 text-sm">Daftar Peserta</h2>
+        <span id="listCount" class="text-xs text-slate-500">0 data</span>
+      </div>
+      <div id="participantList" class="divide-y divide-slate-100 max-h-[50vh] overflow-y-auto"></div>
+    </div>
+  </main>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwUQ92r8_faRRQyEYu5cwLxor0bI_L7qCNe89GzGMNis5wmBGfvYIZdJp2oFmzjK1XnHA/exec';
+    let participants = [];
+    let activeCode = null;
+    let html5QrCode = null;
+    let isScanning = false;
+
+    function setBadge(text, ok = true) {
+      const b = document.getElementById('syncBadge');
+      b.textContent = text;
+      b.className = ok
+        ? 'bg-emerald-100 text-emerald-700 text-[11px] font-semibold px-2.5 py-0.5 rounded-full'
+        : 'bg-amber-100 text-amber-800 text-[11px] font-semibold px-2.5 py-0.5 rounded-full';
+    }
+
+    async function loadFromSheet() {
+      setBadge('Loading...', false);
+      try {
+        const res = await fetch(API_URL + '?t=' + Date.now());
+        const json = await res.json();
+        if (json.status === 'success') {
+          participants = json.data || [];
+          localStorage.setItem('sugarun_cache', JSON.stringify(participants));
+          setBadge('Online • Synced', true);
+          renderStats();
+          renderList();
+          if (activeCode) openCard(activeCode);
+        } else {
+          throw new Error(json.message);
+        }
+      } catch (e) {
+        const cached = localStorage.getItem('sugarun_cache');
+        if (cached) {
+          participants = JSON.parse(cached);
+          renderStats();
+          renderList();
+        }
+        setBadge('Offline Cache', false);
+        alert('Gagal sinkron ke Sheets: ' + e.message);
+      }
+    }
+
+    function isTrue(val) {
+      return ['TRUE', '1', 'YES', 'YA', 'SUDAH', 'DONE', 'CLAIMED', 'CHECKED IN'].includes(String(val || '').trim().toUpperCase());
+    }
+
+    function renderStats() {
+      document.getElementById('statTotal').textContent = participants.length;
+      document.getElementById('statGate').textContent = participants.filter(p => isTrue(p.GATE_STATUS)).length;
+      document.getElementById('statReg').textContent = participants.filter(p => isTrue(p.REG_STATUS)).length;
+      const mpcClaimed = participants.filter(p => isTrue(p.MPC_CLAIMED)).length;
+      const mpcTotal = participants.filter(p => String(p.FREEBIES || '').toUpperCase().includes('MPC')).length || 36;
+      document.getElementById('statMpc').textContent = `${mpcClaimed} / ${mpcTotal}`;
+    }
+
+    function renderList() {
+      const q = document.getElementById('manualSearch').value.trim().toLowerCase();
+      const filtered = participants.filter(p => {
+        if (!q) return true;
+        return String(p.CODE || '').toLowerCase().includes(q)
+          || String(p.USERNAME || '').toLowerCase().includes(q)
+          || String(p.EMAIL || '').toLowerCase().includes(q);
+      });
+      document.getElementById('listCount').textContent = `${filtered.length} data`;
+      const container = document.getElementById('participantList');
+      container.innerHTML = filtered.slice(0, 100).map(p => {
+        const gate = isTrue(p.GATE_STATUS);
+        const reg = isTrue(p.REG_STATUS);
+        return `
+          <div onclick="openCard('${String(p.CODE || '').replace(/'/g, "\\'")}')" class="px-4 py-3 hover:bg-lilac-50 cursor-pointer flex items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-lilac-700">${p.CODE || '-'}</span>
+                ${String(p.FREEBIES || '').toUpperCase().includes('MPC') ? '<span class="text-[10px] font-bold bg-butter-200 text-slate-800 px-1.5 py-0.5 rounded">MPC DDAY</span>' : ''}
+              </div>
+              <p class="text-sm font-semibold text-slate-800">${p.USERNAME || '-'}</p>
+              <p class="text-[11px] text-slate-500">${p.FRAME || '-'} • ${p.EMAIL || ''}</p>
+            </div>
+            <div class="flex flex-col items-end gap-1 text-[10px] font-bold">
+              <span class="px-2 py-0.5 rounded-full ${gate ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-400'}">${gate ? '✓ Gate' : 'Gate'}</span>
+              <span class="px-2 py-0.5 rounded-full ${reg ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'}">${reg ? '✓ Reg' : 'Reg'}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openCard(code) {
+      const p = participants.find(x => String(x.CODE || '').trim() === String(code || '').trim());
+      if (!p) {
+        alert('Peserta dengan CODE "' + code + '" tidak ditemukan.');
+        return;
+      }
+      activeCode = String(p.CODE).trim();
+      document.getElementById('acCode').textContent = p.CODE;
+      document.getElementById('acName').textContent = p.USERNAME || '-';
+      document.getElementById('acMeta').textContent = `${p.FRAME || '-'} • ${p.FREEBIES || 'Reguler'} • ${p.EMAIL || '-'}`;
+
+      const styleBtn = (id, active, labelOn, labelOff, color) => {
+        const el = document.getElementById(id);
+        el.textContent = active ? labelOn : labelOff;
+        el.className = active
+          ? `py-2.5 px-3 rounded-xl text-xs font-bold border ${color}`
+          : 'py-2.5 px-3 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100';
+      };
+
+      styleBtn('btnGate', isTrue(p.GATE_STATUS), '✓ Sudah Masuk Gate', 'Tandai Gate Arirang', 'bg-sky-600 text-white border-sky-600');
+      styleBtn('btnReg', isTrue(p.REG_STATUS), '✓ Sudah Registrasi', 'Tandai Meja Reg', 'bg-emerald-600 text-white border-emerald-600');
+      styleBtn('btnMpc', isTrue(p.MPC_CLAIMED), '✓ MPC DDAY Diambil', 'Tandai Klaim MPC', 'bg-lilac-600 text-white border-lilac-600');
+
+      document.getElementById('activeCard').classList.remove('hidden');
+      document.getElementById('activeCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    async function updateStatus(field) {
+      if (!activeCode) return;
+      const p = participants.find(x => String(x.CODE || '').trim() === activeCode);
+      if (!p) return;
+      const nextVal = isTrue(p[field]) ? '' : 'SUDAH';
+      p[field] = nextVal;
+      renderStats();
+      renderList();
+      openCard(activeCode);
+      setBadge('Saving...', false);
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ code: activeCode, updates: { [field]: nextVal } })
+        });
+        const json = await res.json();
+        if (json.status === 'success') {
+          setBadge('Online • Synced', true);
+        } else {
+          throw new Error(json.message);
+        }
+      } catch (e) {
+        setBadge('Sync Error', false);
+        alert('Gagal simpan ke Google Sheets: ' + e.message);
+      }
+    }
+
+    async function toggleScanner() {
+      const reader = document.getElementById('reader');
+      const btn = document.getElementById('toggleScanBtn');
+      if (isScanning && html5QrCode) {
+        await html5QrCode.stop();
+        reader.classList.add('hidden');
+        btn.textContent = 'Buka Kamera';
+        isScanning = false;
+        return;
+      }
+      reader.classList.remove('hidden');
+      btn.textContent = 'Tutup Kamera';
+      html5QrCode = new Html5Qrcode('reader');
+      isScanning = true;
+      html5QrCode.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        (decodedText) => {
+          openCard(decodedText.trim());
+          toggleScanner();
+        },
+        () => {}
+      ).catch(err => {
+        alert('Kamera gagal dibuka: ' + err);
+        reader.classList.add('hidden');
+        btn.textContent = 'Buka Kamera';
+        isScanning = false;
+      });
+    }
+
+    loadFromSheet();
+  </script>
+</body>
+</html>
