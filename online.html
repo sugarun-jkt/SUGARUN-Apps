@@ -85,7 +85,6 @@
             <span id="acMpcBadge" class="hidden text-xs font-bold bg-lilac-100 text-lilac-700 px-2.5 py-0.5 rounded-full">★ Penerima MPC DDAY</span>
           </div>
           <h3 id="acName" class="text-xl font-extrabold text-slate-900 mt-1.5"></h3>
-          <p id="acEmail" class="text-xs text-slate-500 mt-0.5"></p>
         </div>
         <button onclick="document.getElementById('activeCard').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 text-2xl font-bold px-2 leading-none">×</button>
       </div>
@@ -279,8 +278,7 @@
           || String(p.FRAME || '').toLowerCase().includes(q)
           || String(p.DATE || '').toLowerCase().includes(q)
           || String(p.BATCH || '').toLowerCase().includes(q)
-          || String(p.TIER || '').toLowerCase().includes(q)
-          || String(p.EMAIL || '').toLowerCase().includes(q);
+          || String(p.TIER || '').toLowerCase().includes(q);
       });
       document.getElementById('listCount').textContent = `${filtered.length} data`;
       const container = document.getElementById('participantList');
@@ -338,7 +336,6 @@
       document.getElementById('acCode').textContent = p.CODE;
       document.getElementById('acTier').textContent = p.TIER || '-';
       document.getElementById('acName').textContent = p.USERNAME || '-';
-      document.getElementById('acEmail').textContent = p.EMAIL || '-';
       document.getElementById('acDate').textContent = formatDate(p.DATE);
       document.getElementById('acBatch').textContent = p.BATCH || '-';
       document.getElementById('acTime').textContent = p.TIME || '-';
